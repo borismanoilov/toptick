@@ -61,7 +61,7 @@ export default function Game() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flex: 1 }}>
-          <Result day={set.day ?? 1} rounds={rounds.map((x) => x.result)} bag={bag} res={dayRes} failed={subFailed}
+          <Result date={set.date} day={set.day ?? 1} rounds={rounds.map((x) => x.result)} bag={bag} res={dayRes} failed={subFailed}
             onRetry={() => sendDay(rounds)} onOpen={setReopen} />
           {r && reopen !== null && (
             <Reveal key={`o${reopen}`} chart={set.charts[reopen]} trade={r.trade} result={r.result} bagBefore={r.bagBefore} bagAfter={r.bagAfter}

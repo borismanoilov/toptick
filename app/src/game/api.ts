@@ -24,10 +24,17 @@ export async function reveal(body: { date: string; mode: 'daily' | 'practice'; i
   return (await res.json()) as RevealResult
 }
 
-export type DayResult = { total: number; points: number[]; source: 'players' | 'random'; players: number; curve: number[]; better: number }
+export type DayResult = { total: number; points: number[]; source: 'players' | 'random'; players: number; curve: number[]; better: number; sign: string }
 
 export async function submit(body: { date: string; device: string; trades: { buy: number | null; sell: number | null }[] }) {
   const res = await fetch(API + '/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) throw new Error(`${res.status}`)
   return (await res.json()) as DayResult
+}
+
+export async function save(body: { date: string; device: string; address: string; signed: string }) {
+  const res = await fetch(API + '/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok || !j.ok) throw new Error(j.error ?? `${res.status}`)
+  return j as { ok: true; address: string; total: number }
 }

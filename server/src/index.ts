@@ -131,6 +131,18 @@ async function currentSet(env: Env) {
   return d ? ((await env.TT.get(`set:${d}`, 'json')) as { date: string; daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> }) : null;
 }
 
+
+const saveMessage = (date: string, device: string, total: number) => `TOP TICK #${dayNumber(date)}\n${date}\nSCORE ${total}/600\nDEVICE ${device}`;
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(s: string) {
+  let n = 0n;
+  for (const c of s) { const v = B58.indexOf(c); if (v < 0) throw new Error('b58'); n = n * 58n + BigInt(v); }
+  const out: number[] = [];
+  while (n > 0n) { out.unshift(Number(n & 255n)); n >>= 8n; }
+  for (const c of s) { if (c !== '1') break; out.unshift(0); }
+  return Uint8Array.from(out);
+}
+const eq = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 
 export default {
@@ -183,7 +195,26 @@ export default {
         totals = (await env.TT.get(`rand:${b.date}`, 'json')) as number[] | null ?? [];
         if (!totals.length) { totals = randomTotals(set.daily.map((s) => s.candles), b.date); await env.TT.put(`rand:${b.date}`, JSON.stringify(totals), { expirationTtl: 3 * 86400 }); }
       }
-      return json({ total: mine, points: pts, source, players: real.length, ...distribution(totals, mine) });
+      return json({ total: mine, points: pts, source, players: real.length, sign: saveMessage(b.date, b.device, mine), ...distribution(totals, mine) });
+    }
+    if (url.pathname === '/save' && req.method === 'POST') {
+      // body: { date, device, address (base58), signed (base64: message bytes + 64-byte ed25519 signature, or signature alone) }
+      const b: any = await req.json().catch(() => null);
+      if (!b || typeof b.device !== 'string' || typeof b.address !== 'string' || typeof b.signed !== 'string') return json({ error: 'bad request' }, 400);
+      const total = ((await env.TT.get(`scores:${b.date}`, 'json')) as Record<string, number> | null)?.[b.device];
+      if (total === undefined) return json({ error: 'no score' }, 404);
+      const msg = new TextEncoder().encode(saveMessage(b.date, b.device, total));
+      let pub: Uint8Array, signed: Uint8Array;
+      try { pub = b58(b.address); signed = Uint8Array.from(atob(b.signed), (c) => c.charCodeAt(0)); } catch { return json({ error: 'bad encoding' }, 400); }
+      if (pub.length !== 32 || signed.length < 64) return json({ error: 'bad encoding' }, 400);
+      const sig = signed.slice(signed.length - 64);
+      if (signed.length > 64 && !eq(signed.slice(0, signed.length - 64), msg)) return json({ error: 'message mismatch' }, 400);
+      const key = await crypto.subtle.importKey('raw', pub as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+      if (!(await crypto.subtle.verify({ name: 'Ed25519' }, key, sig as BufferSource, msg as BufferSource))) return json({ error: 'bad signature' }, 401);
+      const k = `saved:${b.date}`;
+      const saved: Record<string, { device: string; total: number }> = (await env.TT.get(k, 'json')) ?? {};
+      if (!saved[b.address]) { saved[b.address] = { device: b.device, total }; await env.TT.put(k, JSON.stringify(saved), { expirationTtl: 60 * 86400 }); }
+      return json({ ok: true, address: b.address, total: saved[b.address].total });
     }
     if (url.pathname === '/admin/step' && admin) {
       try { return json({ ok: true, msg: await step(env) }); } catch (e) { return json({ ok: false, msg: String(e) }, 500); }

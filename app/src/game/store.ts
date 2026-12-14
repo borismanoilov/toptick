@@ -11,3 +11,9 @@ export function deviceId(): string {
   }
   return id
 }
+
+/** Wallet address that signed this day's score, once the server accepted it. */
+export const savedAddress = (date: string) => kv.getString(`saved:${date}`) ?? null
+export const setSavedAddress = (date: string, addr: string) => kv.set(`saved:${date}`, addr)
+export const kvGet = (k: string) => kv.getString(k)
+export const kvSet = (k: string, v: string) => kv.set(k, v)

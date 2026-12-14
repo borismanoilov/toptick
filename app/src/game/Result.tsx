@@ -7,11 +7,13 @@ import type { DayResult } from './api'
 import { money } from './format'
 import { buzz } from './fx'
 import { article, CALLOUT_COL, traderType } from './trader'
+import { SaveButton } from './Save'
 import { C, F } from './theme'
 
 export type Round = { points: number; callout: string }
 
 type Props = {
+  date: string
   day: number
   rounds: Round[]
   bag: number
@@ -23,7 +25,7 @@ type Props = {
 
 const CURVE_H = 132, CURVE_MS = 1300
 
-export function Result({ day, rounds, bag, res, failed, onRetry, onOpen }: Props) {
+export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen }: Props) {
   const total = rounds.reduce((a, r) => a + r.points, 0)
   const [shownTotal, setShownTotal] = useState(0)
   const type = traderType(rounds.map((r) => r.callout), total)
@@ -79,7 +81,10 @@ export function Result({ day, rounds, bag, res, failed, onRetry, onOpen }: Props
         </View>
       </ScrollView>
 
-      <Pressable onPress={share} style={s.share}><Text style={s.shareTxt}>SHARE</Text></Pressable>
+      <View style={s.bottom}>
+        <SaveButton date={date} sign={res?.sign ?? null} />
+        <Pressable onPress={share} style={s.share}><Text style={s.shareTxt}>SHARE</Text></Pressable>
+      </View>
     </View>
   )
 }
@@ -224,6 +229,7 @@ const s = StyleSheet.create({
   type: { fontFamily: F.b, color: C.acc, fontSize: 34, letterSpacing: -1, paddingHorizontal: 16 },
   bagRow: { marginTop: 4 },
   bag: { fontFamily: F.b, color: C.fg, fontSize: 18, paddingHorizontal: 16 },
-  share: { height: 60, marginHorizontal: 12, marginBottom: 8, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center' },
+  bottom: { flexDirection: 'row', gap: 8, marginHorizontal: 12, marginBottom: 8 },
+  share: { flex: 1, height: 60, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center' },
   shareTxt: { fontFamily: F.b, color: C.bg, fontSize: 20, letterSpacing: 3 },
 })
