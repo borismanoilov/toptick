@@ -17,3 +17,10 @@ export const savedAddress = (date: string) => kv.getString(`saved:${date}`) ?? n
 export const setSavedAddress = (date: string, addr: string) => kv.set(`saved:${date}`, addr)
 export const kvGet = (k: string) => kv.getString(k)
 export const kvSet = (k: string, v: string) => kv.set(k, v)
+
+export function getJSON<T>(k: string): T | null {
+  const v = kv.getString(k)
+  if (!v) return null
+  try { return JSON.parse(v) as T } catch { return null }
+}
+export const setJSON = (k: string, v: unknown) => kv.set(k, JSON.stringify(v))

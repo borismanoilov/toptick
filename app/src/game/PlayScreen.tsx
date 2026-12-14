@@ -16,11 +16,12 @@ type Props = {
   firstEver: boolean       // show the pulsing ring on the pad
   label: string            // CHART 1/6
   onDone: (t: { buy: number | null; sell: number | null }) => void
+  onProgress?: (t: { buy: number | null; sell: number | null; at: number }) => void // saved so a quit resumes at the next chart
 }
 
 const COUNT_FROM = 5, COUNT_MS = 1000, RESUME_FROM = 3, SLIDE_MS = 700
 
-export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone }: Props) {
+export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone, onProgress }: Props) {
   const all = useMemo(() => [...(chart.pre ?? []), ...chart.candles], [chart])
   const P = chart.pre?.length ?? 0, p0 = P + HIST, end = p0 + PLAY
   const [shown, setShown] = useState(p0 + 1) // first play candle visible
@@ -77,10 +78,16 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone
     return () => clearInterval(t)
   }, [count, slid, finish, end])
 
+  // report the trade so far (buy, sell, latest candle) whenever it changes
+  const progressRef = useRef(onProgress); progressRef.current = onProgress
+  const report = () => progressRef.current?.({ buy: entryRef.current, sell: exitRef.current, at: Math.max(0, idx()) })
+  useEffect(() => { if (entry !== null || exit !== null) report() }, [entry, exit])
+
   // App to background: stop the clock, never count a system-cancelled touch as a sell
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st !== 'active') {
+        if (!finished.current) report()
         paused.current = true
         if (liftTimer.current) { clearTimeout(liftTimer.current); liftTimer.current = null }
       } else if (paused.current) {

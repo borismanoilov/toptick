@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, Text, View }
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { getPractice, getToday, type DaySet } from '@/game/api'
-import { Day } from '@/game/Day'
+import { Day, runDone } from '@/game/Day'
 import { fx, preloadSounds, setMuted } from '@/game/fx'
 import { C, F } from '@/game/theme'
 
@@ -53,7 +53,7 @@ export default function Home() {
             <Pressable onPress={load} style={s.play}><Text style={s.playTxt}>RETRY</Text></Pressable>
           ) : (
             <Pressable onPress={play} disabled={!today} style={[s.play, !today && { opacity: 0.4 }]}>
-              {today ? <Text style={s.playTxt}>PLAY</Text> : <ActivityIndicator color={C.bg} />}
+              {today ? <Text style={s.playTxt}>{runDone(today) ? 'RESULT' : 'PLAY'}</Text> : <ActivityIndicator color={C.bg} />}
             </Pressable>
           )}
           <Pressable onPress={practice} hitSlop={10} style={s.practice}>
