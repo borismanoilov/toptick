@@ -7,4 +7,4 @@ crons = ["*/10 * * * *"]
 
 [[kv_namespaces]]
 binding = "TT"
-id = "REPLACE_AFTER_wrangler_kv_namespace_create"
+id = "7ff211c8ef0a4dd6a6d4b606bd7b1b52"
