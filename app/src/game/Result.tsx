@@ -8,6 +8,7 @@ import { money } from './format'
 import { buzz } from './fx'
 import { article, CALLOUT_COL, traderType } from './trader'
 import { SaveButton } from './Save'
+import { shareCard, useShareFonts } from './ShareCard'
 import { C, F } from './theme'
 
 export type Round = { points: number; callout: string; r: number | null }
@@ -42,8 +43,20 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, o
     return () => clearInterval(iv)
   }, [total])
 
-  const share = () => {
-    Share.share({ message: `TOP TICK #${day}  ${total}/600  I trade like ${article(type)} ${type}` }).catch(() => {})
+  const fonts = useShareFonts()
+  const [sharing, setSharing] = useState(false)
+  const share = async () => {
+    if (!fonts || sharing) return
+    setSharing(true)
+    try {
+      await shareCard({
+        day, total, points: rounds.map((r) => r.points), callouts: rounds.map((r) => r.callout), type,
+        curve: res?.curve ?? null, better: res?.better ?? null, source: res?.source ?? null,
+      }, fonts)
+    } catch {
+      Share.share({ message: `TOP TICK #${day}  ${total}/600` }).catch(() => {})
+    }
+    setSharing(false)
   }
 
   return (
@@ -86,7 +99,7 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, o
 
       <View style={s.bottom}>
         <SaveButton date={date} sign={res?.sign ?? null} />
-        <Pressable onPress={share} style={s.share}><Text style={s.shareTxt}>SHARE</Text></Pressable>
+        <Pressable onPress={share} style={[s.share, (!fonts || sharing) && { opacity: 0.6 }]}><Text style={s.shareTxt}>SHARE</Text></Pressable>
       </View>
     </View>
   )
