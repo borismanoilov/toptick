@@ -1,5 +1,5 @@
 // Points, callout and lesson tag for one chart. Runs on the server so scores can't be typed in.
-import { HIST, PLAY, DOWN_AT, UP_AT, bestReturn, type Candle } from './picker.ts';
+import { HIST, PLAY, DOWN_AT, UP_AT, bestReturn, rng, type Candle } from './picker.ts';
 
 export type Trade = { buy: number | null; sell: number | null }; // indexes into the 60 play candles
 export type Result = {
@@ -19,27 +19,33 @@ export function bestTrade(play: Candle[]) {
   return best;
 }
 
+/** Points and callout for one trade on the 60 play candles. Shared by real scoring and the random-trader baseline. */
+export function points(play: Candle[], B: number, end: number, t: Trade): { points: number; callout: string; r: number | null; buy: number | null; sell: number | null } {
+  // Never bought: up without you = 0; flat or a small dip = 25; dropped more than 10% = 50.
+  if (t.buy === null || t.buy < 0 || t.buy >= PLAY) {
+    if (end > 0) return { points: 0, callout: 'MISSED IT', r: null, buy: null, sell: null };
+    if (end >= -0.1) return { points: 25, callout: 'SAT OUT', r: null, buy: null, sell: null };
+    return { points: 50, callout: 'DODGED', r: null, buy: null, sell: null };
+  }
+  const sell = t.sell === null || t.sell < t.buy || t.sell >= PLAY ? PLAY - 1 : t.sell;
+  const r = play[sell].c / play[t.buy].c - 1;
+  let p = 0, callout = 'EXIT LIQUIDITY';
+  if (r >= 0.8 * B && r >= 0.25) { p = 100; callout = 'TOP TICK'; }
+  else if (r >= 0.5 * B && r >= 0.25) { p = 75; callout = 'SNIPER'; }
+  else if (r >= 0.25) { p = 50; callout = 'CLEAN EXIT'; }
+  else if (r >= -0.05) { p = 25; callout = 'PAPER HANDS'; }
+  else if (r > -0.8) { p = 10; callout = 'BAGHOLDER'; }
+  return { points: p, callout, r, buy: t.buy, sell };
+}
+
 export function score(candles: Candle[], t: Trade): Result {
   const play = candles.slice(HIST, HIST + PLAY);
   const B = bestReturn(play), bt = bestTrade(play);
   const end = play[PLAY - 1].c / play[0].c - 1;
-  const base = { B, best: { buy: bt.buy, sell: bt.sell }, end, tag: lessonTag(candles), worst: null as number | null };
-
-  // Never bought: it went up without you = 0, otherwise staying out was right = 50.
-  if (t.buy === null || t.buy < 0 || t.buy >= PLAY) {
-    if (end > 0) return { ...base, points: 0, callout: 'MISSED IT', r: null };
-    return { ...base, points: 50, callout: 'DODGED', r: null };
-  }
-  const sell = t.sell === null || t.sell < t.buy || t.sell >= PLAY ? PLAY - 1 : t.sell;
-  for (let i = t.buy; i < PLAY; i++) if (base.worst === null || play[i].c < play[base.worst].c) base.worst = i;
-  const r = play[sell].c / play[t.buy].c - 1;
-  let points = 0, callout = 'EXIT LIQUIDITY';
-  if (r >= 0.8 * B && r >= 0.25) { points = 100; callout = 'TOP TICK'; }
-  else if (r >= 0.5 * B && r >= 0.25) { points = 75; callout = 'SNIPER'; }
-  else if (r >= 0.25) { points = 50; callout = 'CLEAN EXIT'; }
-  else if (r >= -0.05) { points = 25; callout = 'PAPER HANDS'; }
-  else if (r > -0.8) { points = 10; callout = 'BAGHOLDER'; }
-  return { ...base, points, callout, r };
+  const p = points(play, B, end, t);
+  let worst: number | null = null;
+  if (p.buy !== null) for (let i = p.buy; i < PLAY; i++) if (worst === null || play[i].c < play[worst].c) worst = i;
+  return { B, best: { buy: bt.buy, sell: bt.sell }, end, tag: lessonTag(candles), worst, points: p.points, callout: p.callout, r: p.r };
 }
 
 /** One factual tag about what the chart did. Never a prediction. Decided by the overall move first. */
@@ -70,4 +76,33 @@ export function lessonTag(candles: Candle[]): string {
   if (end >= 0.15) return 'GRINDING UP';
   if (end <= -0.15) return 'DRIFTING DOWN';
   return 'CHOPPY';
+}
+
+/** Day totals of simulated random traders (random buy, random later sell) on the given charts. */
+export function randomTotals(sets: Candle[][], seed: string, n = 2000): number[] {
+  const r = rng(seed + ':random');
+  const pre = sets.map((c) => { const play = c.slice(HIST, HIST + PLAY); return { play, B: bestReturn(play), end: play[PLAY - 1].c / play[0].c - 1 }; });
+  const out: number[] = [];
+  for (let k = 0; k < n; k++) {
+    let tot = 0;
+    for (const x of pre) {
+      const buy = Math.floor(r() * (PLAY - 1)), sell = buy + 1 + Math.floor(r() * (PLAY - 1 - buy));
+      tot += points(x.play, x.B, x.end, { buy, sell }).points;
+    }
+    out.push(tot);
+  }
+  return out;
+}
+
+/** Smooth density of day totals on 0..600 (61 points, peak = 1) and the share of totals below `mine`. */
+export function distribution(totals: number[], mine: number) {
+  const bw = 22, curve: number[] = [];
+  for (let x = 0; x <= 600; x += 10) {
+    let d = 0;
+    for (const t of totals) d += Math.exp(-0.5 * ((x - t) / bw) ** 2);
+    curve.push(d);
+  }
+  const top = Math.max(...curve) || 1;
+  const below = totals.filter((t) => t < mine).length + 0.5 * totals.filter((t) => t === mine).length;
+  return { curve: curve.map((d) => +(d / top).toFixed(4)), better: Math.round((100 * below) / Math.max(1, totals.length)) };
 }

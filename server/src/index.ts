@@ -1,6 +1,7 @@
 // TOP TICK Worker: builds the daily chart set from CoinGecko onchain data and serves it.
 // The CoinGecko key only lives here (Worker secret). The app never calls CoinGecko.
-import { score } from './score.ts';
+import { score, points, randomTotals, distribution } from './score.ts';
+import { HIST, PLAY, bestReturn } from './picker.ts';
 import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S, PRE } from './picker.ts';
 
 export interface Env { TT: KVNamespace; COINGECKO_API_KEY: string; ADMIN_TOKEN: string }
@@ -12,6 +13,8 @@ type Ref = PoolInfo & { start?: number }; // start set = library crash ref (re-p
 type Job = { date: string; queue: Ref[]; found: Stretch[]; calls: number };
 type TokenInfo = { name: string; symbol: string; image: string | null };
 
+const LAUNCH = '2026-12-14';
+const dayNumber = (d: string) => Math.round((Date.parse(d) - Date.parse(LAUNCH)) / 864e5) + 1;
 const today = () => new Date().toISOString().slice(0, 10);
 const dayShift = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -141,7 +144,7 @@ export default {
       const set = await currentSet(env);
       if (!set) return json({ error: 'no charts yet' }, 503);
       const list = url.pathname === '/today' ? set.daily : set.practice;
-      return json({ date: set.date, attribution: 'Data by CoinGecko', charts: list.map(hide) });
+      return json({ date: set.date, day: dayNumber(set.date), attribution: 'Data by CoinGecko', charts: list.map(hide) });
     }
     if (url.pathname === '/reveal' && req.method === 'POST') {
       // body: { date, mode: "daily" | "practice", i, buy, sell }  (buy/sell = play candle index or null)
@@ -156,6 +159,31 @@ export default {
         ...score(s.candles, { buy: num(b.buy), sell: num(b.sell) }),
         symbol: tok?.symbol ?? s.symbol, name: tok?.name ?? s.name, image: tok?.image ?? null, attribution: 'Data by CoinGecko',
       });
+    }
+    if (url.pathname === '/submit' && req.method === 'POST') {
+      // body: { date, device, trades: [{buy, sell}] x6 }. Points are recomputed here; one score per device per day.
+      const b: any = await req.json().catch(() => null);
+      const set = b ? ((await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[] } | null) : null;
+      if (!set || typeof b.device !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(b.device) || !Array.isArray(b.trades) || b.trades.length !== set.daily.length)
+        return json({ error: 'bad request' }, 400);
+      const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+      const pts = set.daily.map((s, i) => {
+        const play = s.candles.slice(HIST, HIST + PLAY);
+        return points(play, bestReturn(play), play[PLAY - 1].c / play[0].c - 1, { buy: num(b.trades[i]?.buy), sell: num(b.trades[i]?.sell) }).points;
+      });
+      const total = pts.reduce((a, x) => a + x, 0);
+      const key = `scores:${b.date}`;
+      const scores: Record<string, number> = (await env.TT.get(key, 'json')) ?? {};
+      if (!(b.device in scores)) { scores[b.device] = total; await env.TT.put(key, JSON.stringify(scores), { expirationTtl: 30 * 86400 }); }
+      const mine = scores[b.device]; // first submission of the day counts
+      const real = Object.values(scores);
+      let totals = real, source = 'players';
+      if (real.length < 30) {
+        source = 'random';
+        totals = (await env.TT.get(`rand:${b.date}`, 'json')) as number[] | null ?? [];
+        if (!totals.length) { totals = randomTotals(set.daily.map((s) => s.candles), b.date); await env.TT.put(`rand:${b.date}`, JSON.stringify(totals), { expirationTtl: 3 * 86400 }); }
+      }
+      return json({ total: mine, points: pts, source, players: real.length, ...distribution(totals, mine) });
     }
     if (url.pathname === '/admin/step' && admin) {
       try { return json({ ok: true, msg: await step(env) }); } catch (e) { return json({ ok: false, msg: String(e) }, 500); }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Dimensions, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import type { ChartData, RevealResult } from './api'
-import { Chart } from './Chart'
+import { BEST, Chart } from './Chart'
 import { money, pct } from './format'
 import { buzz } from './fx'
 import { C, F, HIST, PLAY } from './theme'
@@ -14,6 +14,7 @@ type Props = {
   bagBefore: number
   bagAfter: number
   onNext: () => void
+  nextLabel?: string
 }
 
 const LADDER = [0, 10, 25, 50, 75, 100]
@@ -30,7 +31,7 @@ function power(points: number) {
   return { from: 1.3, shake: 3 }
 }
 
-export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext }: Props) {
+export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, nextLabel = 'NEXT' }: Props) {
   const all = useMemo(() => [...(chart.pre ?? []), ...chart.candles], [chart])
   const P = chart.pre?.length ?? 0
   const pw = power(result.points)
@@ -134,9 +135,9 @@ export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext }: Pr
 
           <Animated.View style={[s.chartWrap, { opacity: chartIn }]}>
             <View style={s.legend}>
-              <Text style={[s.legendTxt, { color: C.acc }]}>▲▼ YOU</Text>
-              <Text style={s.legendTxt}>△▽ BEST</Text>
-              {result.worst != null && <Text style={[s.legendTxt, { color: C.dn }]}>✕ WORST</Text>}
+              <Text style={[s.legendTxt, { color: C.acc }]}>■ YOU</Text>
+              <Text style={[s.legendTxt, { color: BEST }]}>■ BEST</Text>
+              {result.worst != null && result.worst !== trade.buy && result.worst !== sell && <Text style={[s.legendTxt, { color: C.dn }]}>✕ WORST</Text>}
             </View>
             <View style={{ flex: 1 }}>
               <Chart all={all} p0={P + HIST} shown={all.length} view={{ start: P, count: HIST + PLAY }}
@@ -160,7 +161,7 @@ export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext }: Pr
               <Text style={s.tag}>{result.tag}</Text>
               <Text style={s.bag}>{money(bagBefore)} → <Text style={{ color: Math.round(bagAfter) === Math.round(bagBefore) ? C.fg : bagAfter > bagBefore ? C.up : C.dn }}>{money(bagAfter)}</Text></Text>
             </View>
-            <Pressable onPress={onNext} style={s.next}><Text style={s.nextTxt}>NEXT</Text></Pressable>
+            <Pressable onPress={onNext} style={s.next}><Text style={s.nextTxt}>{nextLabel}</Text></Pressable>
             <Text style={s.attr}>Powered by CoinGecko</Text>
           </Animated.View>
         </Pressable>
@@ -200,7 +201,7 @@ function Burst({ v }: { v: Animated.Value }) {
 }
 
 const s = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.72)' },
+  backdrop: { backgroundColor: 'rgba(0,0,0,0.88)' },
   card: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 28, backgroundColor: C.bg, borderTopWidth: 2, borderTopColor: C.acc },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14 },
   img: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.panel },

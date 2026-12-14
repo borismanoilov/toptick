@@ -57,16 +57,9 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
   useEffect(() => {
     if (count !== null || slid) return
     buzz.go()
-    const from = { start: 0, count: p0 + 1 }, to = { start: P, count: HIST + PLAY }
-    const t0 = Date.now()
-    let raf = 0
-    const step = () => {
-      const k = Math.min(1, (Date.now() - t0) / SLIDE_MS), e = 1 - Math.pow(1 - k, 3)
-      setView({ start: from.start + (to.start - from.start) * e, count: from.count + (to.count - from.count) * e })
-      if (k < 1) raf = requestAnimationFrame(step); else setSlid(true)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
+    setView({ start: P, count: HIST + PLAY }) // the chart glides there by itself
+    const t = setTimeout(() => setSlid(true), SLIDE_MS)
+    return () => clearTimeout(t)
   }, [count, slid, P, p0])
 
   useEffect(() => {
@@ -152,7 +145,7 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
       </View>
 
       <View style={s.chart}>
-        <Chart all={all} p0={p0} shown={shown} view={view} entry={entry} exit={exit} />
+        <Chart all={all} p0={p0} shown={shown} view={view} slideMs={SLIDE_MS} entry={entry} exit={exit} />
         {count !== null && (
           <View style={s.countWrap} pointerEvents="none"><Text style={s.count}>{count}</Text></View>
         )}
