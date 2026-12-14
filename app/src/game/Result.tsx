@@ -10,7 +10,7 @@ import { article, CALLOUT_COL, traderType } from './trader'
 import { SaveButton } from './Save'
 import { C, F } from './theme'
 
-export type Round = { points: number; callout: string }
+export type Round = { points: number; callout: string; r: number | null }
 
 type Props = {
   date: string
@@ -77,8 +77,10 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen }:
         </View>
         <View style={s.bagRow}>
           <Text style={s.lbl}>BAG</Text>
-          <Text style={s.bag}>{money(1000)} → <Text style={{ color: bag >= 1000 ? C.up : C.dn }}>{money(bag)}</Text></Text>
+          <Text style={s.bag}>{money(1000)} → <Text style={{ color: bag > 1000 ? C.up : bag < 1000 ? C.dn : C.fg }}>{money(bag)}</Text></Text>
         </View>
+        <Stats rounds={rounds} />
+        <Text style={s.attr}>Powered by CoinGecko</Text>
       </ScrollView>
 
       <View style={s.bottom}>
@@ -155,14 +157,14 @@ function YouLabel({ x, w }: { x: number; w: number }) {
   return <Animated.Text style={[s.you, { opacity: o, left: Math.max(0, Math.min(w - 30, x - 15)) }]}>YOU</Animated.Text>
 }
 
-const LOG_H = 214, LOG_PAD_L = 30, LOG_PAD_B = 36
+const LOG_H = 234, LOG_PAD_L = 30, LOG_PAD_B = 36, LOG_PAD_T = 36
 
 /** x = charts 1-6, y = 0-100 points. Each chart drops in as a glowing candle on a stem. Tap to reopen. */
 function TradeLog({ rounds, onOpen }: { rounds: Round[]; onOpen: (i: number) => void }) {
   const [w, setW] = useState(0)
   const drops = useRef(rounds.map(() => new Animated.Value(0))).current
-  const plotH = LOG_H - LOG_PAD_B - 14
-  const Y = (pts: number) => 14 + plotH * (1 - pts / 100)
+  const plotH = LOG_H - LOG_PAD_B - LOG_PAD_T
+  const Y = (pts: number) => LOG_PAD_T + plotH * (1 - pts / 100)
 
   useEffect(() => {
     if (!w) return
@@ -195,6 +197,7 @@ function TradeLog({ rounds, onOpen }: { rounds: Round[]; onOpen: (i: number) => 
               <View style={[s.glow2, { left: 26 - 17, top: y - 22, backgroundColor: c }]} />
               <View style={[s.glow1, { left: 26 - 12, top: y - 17, backgroundColor: c }]} />
               <View style={[s.candle, { left: 26 - 6, top: y - 13, borderColor: c, backgroundColor: good ? c : C.bg }]} />
+              <Text style={[s.ptsTxt, { top: y - 34, color: c }]}>{r.points}</Text>
             </Animated.View>
             <Text style={[s.xTxt, { top: Y(0) + 17 }]}>{i + 1}</Text>
           </Pressable>
@@ -204,7 +207,35 @@ function TradeLog({ rounds, onOpen }: { rounds: Round[]; onOpen: (i: number) => 
   )
 }
 
+function Stats({ rounds }: { rounds: Round[] }) {
+  const taken = rounds.filter((r) => r.r !== null)
+  const best = taken.length ? Math.max(...taken.map((r) => r.r!)) : null
+  const wins = taken.filter((r) => r.r! > 0).length
+  const dodged = rounds.filter((r) => r.callout === 'DODGED').length
+  const chips: [string, string, string][] = [
+    ['BEST TRADE', best === null ? '—' : `${best >= 0 ? '+' : ''}${(best * 100).toFixed(0)}%`, best === null ? C.dim : best >= 0 ? C.up : C.dn],
+    ['WINNING', `${wins}/${taken.length}`, C.fg],
+    ['DODGED', String(dodged), C.fg],
+  ]
+  return (
+    <View style={s.chips}>
+      {chips.map(([l, v, c]) => (
+        <View key={l} style={s.chip}>
+          <Text style={s.chipLbl}>{l}</Text>
+          <Text style={[s.chipVal, { color: c }]} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const s = StyleSheet.create({
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginTop: 14 },
+  chip: { flex: 1, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, paddingVertical: 10, paddingHorizontal: 10 },
+  chipLbl: { fontFamily: F.m, color: C.dim, fontSize: 9, letterSpacing: 1 },
+  chipVal: { fontFamily: F.b, fontSize: 20, marginTop: 4 },
+  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 16, marginTop: 14 },
+  ptsTxt: { position: 'absolute', left: 0, width: 52, textAlign: 'center', fontFamily: F.b, fontSize: 11 },
   root: { flex: 1, backgroundColor: C.bg },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 14 },
   brand: { fontFamily: F.b, color: C.acc, fontSize: 15, letterSpacing: 2 },
