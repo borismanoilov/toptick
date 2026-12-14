@@ -28,6 +28,6 @@ const prac = pickPractice(all, daily, date);
 const pk = (k: string) => prac.filter((s) => s.kind === k).length;
 console.log(`\nPractice: ${prac.length} stretches, ${new Set(prac.map((s) => s.token)).size} tokens, down ${pk('down')} flat ${pk('flat')} up ${pk('up')}`);
 // Crash refs to seed the Worker library: all non-overlapping crashes, pool info only (candles are re-pulled daily)
-const crashes: any[] = []; for (const s of all.filter((s) => s.kind === "down")) if (!crashes.some((c) => c.token === s.token && Math.abs(c.start - s.start) < 80 * 60)) crashes.push({ pool: s.pool, token: s.token, symbol: s.symbol, name: s.name, createdAt: s.createdAt, supply: s.supply, start: s.start });
+const seedFile = new URL("crash-seed.json", dir); const crashes: any[] = fs.existsSync(seedFile) ? JSON.parse(fs.readFileSync(seedFile, "utf8")) : []; for (const s of all.filter((s) => s.kind === "down")) if (!crashes.some((c) => c.token === s.token && Math.abs(c.start - s.start) < 80 * 60)) crashes.push({ pool: s.pool, token: s.token, symbol: s.symbol, name: s.name, createdAt: s.createdAt, supply: s.supply, start: s.start });
 fs.writeFileSync(new URL('crash-seed.json', dir), JSON.stringify(crashes));
 console.log(`\nCrash refs saved for seeding: ${crashes.length}`);
