@@ -1,5 +1,6 @@
 // TOP TICK Worker: builds the daily chart set from CoinGecko onchain data and serves it.
 // The CoinGecko key only lives here (Worker secret). The app never calls CoinGecko.
+import { score } from './score.ts';
 import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S } from './picker.ts';
 
 export interface Env { TT: KVNamespace; COINGECKO_API_KEY: string; ADMIN_TOKEN: string }
@@ -117,6 +118,16 @@ export default {
       if (!set) return json({ error: 'no charts yet' }, 503);
       const list = url.pathname === '/today' ? set.daily : set.practice;
       return json({ date: set.date, attribution: 'Data by CoinGecko', charts: list.map(hide) });
+    }
+    if (url.pathname === '/reveal' && req.method === 'POST') {
+      // body: { date, mode: "daily" | "practice", i, buy, sell }  (buy/sell = play candle index or null)
+      const b: any = await req.json().catch(() => null);
+      if (!b || typeof b.i !== 'number') return json({ error: 'bad request' }, 400);
+      const set = (await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[]; practice: Stretch[] } | null;
+      const s = set?.[b.mode === 'practice' ? 'practice' : 'daily']?.[b.i];
+      if (!s) return json({ error: 'chart not found' }, 404);
+      const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+      return json({ ...score(s.candles, { buy: num(b.buy), sell: num(b.sell) }), symbol: s.symbol, attribution: 'Data by CoinGecko' });
     }
     if (url.pathname === '/admin/step' && admin) {
       try { return json({ ok: true, msg: await step(env) }); } catch (e) { return json({ ok: false, msg: String(e) }, 500); }
