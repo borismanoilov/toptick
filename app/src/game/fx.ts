@@ -1,7 +1,10 @@
 import * as Haptics from 'expo-haptics'
 
-// One place for vibration, so the mute switch (coming with the About sheet) can turn it all off.
-export const fx = { on: true }
+import { kvGet, kvSet } from './store'
+
+// One place for vibration and sound, so the mute switch in the About sheet turns it all off.
+export const fx = { on: kvGet('muted') !== '1' }
+export const setMuted = (m: boolean) => { fx.on = !m; kvSet('muted', m ? '1' : '0') }
 const run = (f: () => Promise<void>) => { if (fx.on) f().catch(() => {}) }
 const I = Haptics.ImpactFeedbackStyle
 const later = (ms: number, f: () => void) => setTimeout(f, ms)

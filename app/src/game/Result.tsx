@@ -21,11 +21,12 @@ type Props = {
   failed: boolean
   onRetry: () => void
   onOpen: (i: number) => void
+  onHome: () => void
 }
 
 const CURVE_H = 132, CURVE_MS = 1300
 
-export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen }: Props) {
+export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, onHome }: Props) {
   const total = rounds.reduce((a, r) => a + r.points, 0)
   const [shownTotal, setShownTotal] = useState(0)
   const type = traderType(rounds.map((r) => r.callout), total)
@@ -48,7 +49,7 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen }:
   return (
     <View style={s.root}>
       <View style={s.head}>
-        <Text style={s.brand}>TOP TICK</Text>
+        <Pressable onPress={onHome} hitSlop={12}><Text style={s.brand}>← TOP TICK</Text></Pressable>
         <Text style={s.day}>#{day}</Text>
       </View>
 
