@@ -1,0 +1,19 @@
+# secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+*.keystore
+*.jks
+credentials.json
+
+# deps / build
+node_modules/
+dist/
+.wrangler/
+app/android/
+app/ios/
+*.apk
+*.aab
+.expo/
+server/scripts/out/
