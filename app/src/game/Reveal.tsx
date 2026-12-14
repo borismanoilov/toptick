@@ -15,6 +15,7 @@ type Props = {
   bagAfter: number
   onNext: () => void
   nextLabel?: string
+  label: string
 }
 
 const LADDER = [0, 10, 25, 50, 75, 100]
@@ -31,7 +32,7 @@ function power(points: number) {
   return { from: 1.3, shake: 3 }
 }
 
-export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, nextLabel = 'NEXT' }: Props) {
+export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, nextLabel = 'NEXT', label }: Props) {
   const all = useMemo(() => [...(chart.pre ?? []), ...chart.candles], [chart])
   const P = chart.pre?.length ?? 0
   const pw = power(result.points)
@@ -108,6 +109,7 @@ export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, next
               <Text style={s.name} numberOfLines={1}>{result.name}</Text>
               <Text style={s.sym} numberOfLines={1}>${result.symbol}</Text>
             </View>
+            <Text style={s.chartNo}>{label}</Text>
           </View>
 
           <View style={s.calloutWrap}>
@@ -209,6 +211,7 @@ const s = StyleSheet.create({
   imgLetter: { fontFamily: F.b, color: C.acc, fontSize: 16 },
   name: { fontFamily: F.b, color: C.fg, fontSize: 16 },
   sym: { fontFamily: F.m, color: C.dim, fontSize: 11, marginTop: 1 },
+  chartNo: { fontFamily: F.m, color: C.dim, fontSize: 10, letterSpacing: 1.5, alignSelf: 'flex-start', marginTop: 3 },
   calloutWrap: { paddingHorizontal: 16, marginTop: 10, alignItems: 'flex-start', justifyContent: 'center' },
   callout: { fontFamily: F.b, fontSize: 52, letterSpacing: -2, lineHeight: 62 },
   burst: { position: 'absolute', left: '50%', top: '50%' },

@@ -14,12 +14,13 @@ type Props = {
   scores: number[]         // points of finished charts
   bag: number
   firstEver: boolean       // show the pulsing ring on the pad
+  label: string            // CHART 1/6
   onDone: (t: { buy: number | null; sell: number | null }) => void
 }
 
 const COUNT_FROM = 5, COUNT_MS = 1000, RESUME_FROM = 3, SLIDE_MS = 700
 
-export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Props) {
+export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone }: Props) {
   const all = useMemo(() => [...(chart.pre ?? []), ...chart.candles], [chart])
   const P = chart.pre?.length ?? 0, p0 = P + HIST, end = p0 + PLAY
   const [shown, setShown] = useState(p0 + 1) // first play candle visible
@@ -118,7 +119,7 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
   return (
     <View style={s.root}>
       <View style={s.top}>
-        <View style={{ flex: 1 }}><Slots scores={scores} current={index} /></View>
+        <View style={{ flex: 1 }}><Text style={s.chartNo}>{label}</Text><Slots scores={scores} current={index} /></View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={s.score}>{total}<Text style={s.scoreOf}>/600</Text></Text>
           <Text style={s.bag}>{money(bag)}</Text>
@@ -178,6 +179,7 @@ function Pad({ holding, done, pulse, onIn, onOut }: { holding: boolean; done: bo
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg, paddingTop: 8 },
   top: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, paddingHorizontal: 16 },
+  chartNo: { fontFamily: F.m, color: C.dim, fontSize: 10, letterSpacing: 1.5, marginBottom: 6 },
   score: { fontFamily: F.b, color: C.fg, fontSize: 16 },
   scoreOf: { fontFamily: F.m, color: C.dim, fontSize: 11 },
   bag: { fontFamily: F.m, color: C.dim, fontSize: 11, marginTop: 1 },

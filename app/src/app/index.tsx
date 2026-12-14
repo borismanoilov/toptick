@@ -65,7 +65,7 @@ export default function Game() {
             onRetry={() => sendDay(rounds)} onOpen={setReopen} />
           {r && reopen !== null && (
             <Reveal key={`o${reopen}`} chart={set.charts[reopen]} trade={r.trade} result={r.result} bagBefore={r.bagBefore} bagAfter={r.bagAfter}
-              nextLabel="BACK" onNext={() => setReopen(null)} />
+              label={`CHART ${reopen + 1}/${N}`} nextLabel="BACK" onNext={() => setReopen(null)} />
           )}
         </View>
       </SafeAreaView>
@@ -80,11 +80,11 @@ export default function Game() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ flex: 1 }}>
         {/* the finished chart stays underneath; the reveal card slides up over it */}
-        <PlayScreen key={i} chart={chart} index={i} scores={shownRounds.map((r) => r.result.points)}
+        <PlayScreen key={i} chart={chart} index={i} label={`CHART ${i + 1}/${N}`} scores={shownRounds.map((r) => r.result.points)}
           bag={shownRounds.length ? shownRounds[shownRounds.length - 1].bagAfter : 1000} firstEver={i === 0} onDone={done} />
         {inReveal && cur && (
           <Reveal key={`r${i}`} chart={chart} trade={cur.trade} result={cur.result} bagBefore={cur.bagBefore} bagAfter={cur.bagAfter}
-            nextLabel={i + 1 >= N ? 'RESULT' : 'NEXT'} onNext={next} />
+            label={`CHART ${i + 1}/${N}`} nextLabel={i + 1 >= N ? 'RESULT' : 'NEXT'} onNext={next} />
         )}
       </View>
     </SafeAreaView>
