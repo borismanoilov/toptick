@@ -49,7 +49,7 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone
   // countdown, one buzz per number
   useEffect(() => {
     if (count === null) return
-    buzz.tick()
+    buzz.count()
     const t = setTimeout(() => setCount(count > 1 ? count - 1 : null), COUNT_MS)
     return () => clearTimeout(t)
   }, [count])

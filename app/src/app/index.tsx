@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { getPractice, getToday, type DaySet } from '@/game/api'
 import { Day } from '@/game/Day'
-import { fx, setMuted } from '@/game/fx'
+import { fx, preloadSounds, setMuted } from '@/game/fx'
 import { C, F } from '@/game/theme'
 
 type Mode = 'daily' | 'practice'
@@ -18,6 +18,7 @@ export default function Home() {
 
   const load = () => { setErr(false); getToday().then(setToday, () => setErr(true)) }
   useEffect(load, [])
+  useEffect(() => { preloadSounds() }, [])
 
   const play = () => today && setRun({ mode: 'daily', set: today, key: Date.now() })
   const practice = async () => {
