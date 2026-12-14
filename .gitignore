@@ -17,3 +17,4 @@ app/ios/
 *.aab
 .expo/
 server/scripts/out/
+server/node_modules/

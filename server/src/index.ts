@@ -1,0 +1,132 @@
+// TOP TICK Worker: builds the daily chart set from CoinGecko onchain data and serves it.
+// The CoinGecko key only lives here (Worker secret). The app never calls CoinGecko.
+import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S } from './picker.ts';
+
+export interface Env { TT: KVNamespace; COINGECKO_API_KEY: string; ADMIN_TOKEN: string }
+
+const CG = 'https://api.coingecko.com/api/v3/onchain/networks/solana';
+const BATCH = 6;            // pools per cron run (keeps each run small; cron runs every 10 min)
+const TRENDING_MAX = 20, WATCH_MAX = 14, LIB_MAX = 8;
+type Ref = PoolInfo & { start?: number }; // start set = library crash ref (re-pull that exact time range)
+type Job = { date: string; queue: Ref[]; found: Stretch[]; calls: number };
+
+const today = () => new Date().toISOString().slice(0, 10);
+const dayShift = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function cg(env: Env, path: string) {
+  const res = await fetch(CG + path, { headers: { 'x-cg-demo-api-key': env.COINGECKO_API_KEY, accept: 'application/json' } });
+  if (!res.ok) throw new Error(`CoinGecko ${res.status} ${path.split('?')[0]}`);
+  return res.json<any>();
+}
+
+function poolInfo(a: any, base?: any): PoolInfo {
+  const price = Number(a.base_token_price_usd), fdv = Number(a.fdv_usd);
+  return {
+    pool: a.address, token: base?.address ?? '', symbol: base?.symbol ?? a.name?.split(' / ')[0] ?? '?', name: base?.name ?? a.name ?? '?',
+    createdAt: Math.floor(Date.parse(a.pool_created_at) / 1000), supply: price > 0 && fdv > 0 ? fdv / price : null,
+  };
+}
+
+async function candles(env: Env, ref: Ref) {
+  const q = ref.start
+    ? `limit=${WIN + 10}&before_timestamp=${ref.start + (WIN + 5) * STEP_S}`
+    : 'limit=1000';
+  const j = await cg(env, `/pools/${ref.pool}/ohlcv/minute?aggregate=1&currency=usd&include_empty_intervals=true&${q}`);
+  const base = j.meta?.base ?? {};
+  const list: Candle[] = (j.data?.attributes?.ohlcv_list ?? []).map(([t, o, h, l, c, v]: number[]) => ({ t, o, h, l, c, v })).sort((a: Candle, b: Candle) => a.t - b.t);
+  return { list, base };
+}
+
+/** Step 1 of a day: list pools, remember today's new pools for later revisits, queue everything. */
+async function startJob(env: Env, date: string): Promise<Job> {
+  const trending = await cg(env, '/trending_pools?page=1&duration=24h');
+  await sleep(2200);
+  const fresh = [...(await cg(env, '/new_pools?page=1')).data, ...(await sleep(2200), (await cg(env, '/new_pools?page=2')).data)];
+  await env.TT.put(`watch:${date}`, JSON.stringify(fresh.map((p: any) => poolInfo(p.attributes))), { expirationTtl: 8 * 86400 });
+
+  const queue: Ref[] = [];
+  const add = (r: Ref) => { if (!queue.some((q) => q.pool === r.pool && q.start === r.start)) queue.push(r); };
+  // Crash library first (scarce), then pools that were new 1-3 days ago (many have since fallen), then trending.
+  const lib: Ref[] = (await env.TT.get('lib', 'json')) ?? [];
+  lib.filter((r) => r.start! > Date.now() / 1000 - 12 * 86400).slice(-LIB_MAX).forEach(add);
+  const watched: PoolInfo[] = [];
+  for (const d of [1, 2, 3]) watched.push(...((await env.TT.get(`watch:${dayShift(date, -d)}`, 'json')) as PoolInfo[] ?? []));
+  watched.slice(0, WATCH_MAX).forEach(add);
+  trending.data.slice(0, TRENDING_MAX).map((p: any) => poolInfo(p.attributes)).forEach(add);
+  return { date, queue, found: [], calls: 3 };
+}
+
+/** One cron run: process a batch, or finish the day's set when the queue is empty. */
+async function step(env: Env): Promise<string> {
+  const date = today();
+  if (await env.TT.get(`set:${date}`)) return 'set exists';
+  let job: Job | null = await env.TT.get('job', 'json');
+  if (!job || job.date !== date) { job = await startJob(env, date); await env.TT.put('job', JSON.stringify(job)); return `started, ${job.queue.length} queued`; }
+
+  for (const ref of job.queue.splice(0, BATCH)) {
+    await sleep(2200); // stay well under 30 calls/min
+    try {
+      const { list, base } = await candles(env, ref);
+      job.calls++;
+      const info: PoolInfo = { ...ref, token: base.address ?? ref.token, symbol: base.symbol ?? ref.symbol, name: base.name ?? ref.name };
+      let s = findStretches(info, list, ref.start ? 1 : 3);
+      if (ref.start) s = s.filter((x) => Math.abs(x.start - ref.start!) < WIN * STEP_S).slice(0, 3);
+      else s = s.filter((_, i) => i % 3 === 0).slice(-12); // keep stored job small
+      job.found.push(...s);
+    } catch (e) { console.log('skip', ref.pool, String(e)); }
+  }
+  if (job.queue.length) { await env.TT.put('job', JSON.stringify(job)); return `${job.queue.length} left`; }
+
+  // Finish: pick, save, grow the crash library.
+  const used = new Set<string>((await env.TT.get('used', 'json')) ?? []);
+  const daily = pickDaily(job.found, date, 6, used);
+  if (daily.length < 6) throw new Error(`only ${daily.length} daily charts; keeping last set`);
+  const practice = pickPractice(job.found, daily, date);
+  await env.TT.put(`set:${date}`, JSON.stringify({ date, builtAt: Date.now(), daily, practice }), { expirationTtl: 3 * 86400 });
+  await env.TT.put('latest', date);
+  await env.TT.put('used', JSON.stringify([...used, ...daily.map((s) => s.id)].slice(-60)));
+  const lib: Ref[] = (await env.TT.get('lib', 'json')) ?? [];
+  for (const s of job.found.filter((x) => x.kind === 'down'))
+    if (!lib.some((r) => r.token === s.token && Math.abs(r.start! - s.start) < WIN * STEP_S))
+      lib.push({ pool: s.pool, token: s.token, symbol: s.symbol, name: s.name, createdAt: s.createdAt, supply: s.supply, start: s.start });
+  await env.TT.put('lib', JSON.stringify(lib.slice(-40)));
+  await env.TT.delete('job');
+  return `built ${date}: ${daily.map((s) => s.kind).join(',')} + ${practice.length} practice, ${job.calls} calls`;
+}
+
+// What the app gets during play: no pool, token, symbol or name (those come at the reveal).
+const hide = (s: Stretch, i: number) => ({ i, candles: s.candles, supply: s.supply, ageMin: Math.max(0, Math.round((s.start - s.createdAt) / 60)) });
+
+async function currentSet(env: Env) {
+  const d = (await env.TT.get(`set:${today()}`)) ? today() : await env.TT.get('latest');
+  return d ? ((await env.TT.get(`set:${d}`, 'json')) as { date: string; daily: Stretch[]; practice: Stretch[] }) : null;
+}
+
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+
+export default {
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(step(env).then((m) => console.log(m), (e) => console.log('job error', String(e))));
+  },
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const admin = req.headers.get('authorization') === `Bearer ${env.ADMIN_TOKEN}` && !!env.ADMIN_TOKEN;
+    if (url.pathname === '/today' || url.pathname === '/practice') {
+      const set = await currentSet(env);
+      if (!set) return json({ error: 'no charts yet' }, 503);
+      const list = url.pathname === '/today' ? set.daily : set.practice;
+      return json({ date: set.date, attribution: 'Data by CoinGecko', charts: list.map(hide) });
+    }
+    if (url.pathname === '/admin/step' && admin) {
+      try { return json({ ok: true, msg: await step(env) }); } catch (e) { return json({ ok: false, msg: String(e) }, 500); }
+    }
+    if (url.pathname === '/admin/seed' && admin && req.method === 'POST') {
+      const add: Ref[] = await req.json(); const lib: Ref[] = (await env.TT.get('lib', 'json')) ?? [];
+      for (const r of add) if (!lib.some((x) => x.token === r.token && x.start === r.start)) lib.push(r);
+      await env.TT.put('lib', JSON.stringify(lib)); return json({ ok: true, lib: lib.length });
+    }
+    if (url.pathname === '/') return json({ ok: true, name: 'toptick', data: 'CoinGecko' });
+    return json({ error: 'not found' }, 404);
+  },
+} satisfies ExportedHandler<Env>;

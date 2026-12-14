@@ -1,0 +1,10 @@
+name = "toptick"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[kv_namespaces]]
+binding = "TT"
+id = "REPLACE_AFTER_wrangler_kv_namespace_create"
