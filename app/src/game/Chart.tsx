@@ -23,6 +23,7 @@ const VOL_H = 0.16 // share of height for volume bars
 const PAD_R = 44   // right gutter for labels
 const TOP = 14
 export const MA_N = 10
+export const STOP = 0.15
 const SPIKE_X = 4  // volume this many times the previous 20-minute average = spike (at most one per 5 minutes)
 export const BEST = '#4FC3F7'
 const FONT = require('@expo-google-fonts/martian-mono/600SemiBold/MartianMono_600SemiBold.ttf')
@@ -126,6 +127,14 @@ export const Chart = memo(function Chart({ all, p0, shown, view, slideMs = 0, en
   const at = (j: number) => all[p0 + j]
   const entryPrice = entry !== null ? at(entry)?.c : null
   const lastMa = ma[shown - 1]
+  // while holding: trailing stop 15% under the highest price since the buy (only ever moves up)
+  let stopP: number | null = null
+  if (entry !== null && exit === null && !best) {
+    let top = 0
+    for (let i = p0 + entry; i < shown; i++) top = Math.max(top, all[i].h)
+    stopP = top * (1 - STOP)
+  }
+  const stopY = stopP !== null ? Y(stopP) : null
   const plotR = w - PAD_R
   const spikes: number[] = []
   for (let i = Math.max(0, Math.floor(v.start)); i < shown; i++) if (spike[i]) spikes.push(i)
@@ -153,6 +162,12 @@ export const Chart = memo(function Chart({ all, p0, shown, view, slideMs = 0, en
           <Group>
             <Line p1={vec(Math.max(0, X(p0 + entry!)), Y(entryPrice))} p2={vec(plotR + 2, Y(entryPrice))} color={C.acc} strokeWidth={1} />
             {font && <Text x={plotR + 6} y={Y(entryPrice) + 3.5} text="IN" font={font} color={C.acc} />}
+          </Group>
+        )}
+        {stopY !== null && stopY >= TOP && stopY <= TOP + priceH && (
+          <Group>
+            <Line p1={vec(0, stopY)} p2={vec(plotR + 2, stopY)} color={C.dn} strokeWidth={1.2}><DashPathEffect intervals={[6, 4]} /></Line>
+            {fontB && <Text x={plotR + 6} y={stopY + 3.5 + (Math.abs(stopY - Y(last.c)) < 14 ? 14 : 0)} text="STOP" font={fontB} color={C.dn} />}
           </Group>
         )}
         {!best && lastMa != null && font && <Text x={plotR + 6} y={Y(lastMa) + 3.5 + (Math.abs(Y(lastMa) - Y(last.c)) < 14 ? 14 : 0)} text={`MA${MA_N}`} font={font} color={C.dim} />}
