@@ -1,7 +1,7 @@
 // TOP TICK Worker: builds the daily chart set from CoinGecko onchain data and serves it.
 // The CoinGecko key only lives here (Worker secret). The app never calls CoinGecko.
 import { score } from './score.ts';
-import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S } from './picker.ts';
+import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S, PRE } from './picker.ts';
 
 export interface Env { TT: KVNamespace; COINGECKO_API_KEY: string; ADMIN_TOKEN: string }
 
@@ -10,6 +10,7 @@ const BATCH = 6;            // pools per cron run (keeps each run small; cron ru
 const TRENDING_MAX = 20, WATCH_MAX = 14, LIB_MAX = 8;
 type Ref = PoolInfo & { start?: number }; // start set = library crash ref (re-pull that exact time range)
 type Job = { date: string; queue: Ref[]; found: Stretch[]; calls: number };
+type TokenInfo = { name: string; symbol: string; image: string | null };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const dayShift = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -31,7 +32,7 @@ function poolInfo(a: any, base?: any): PoolInfo {
 
 async function candles(env: Env, ref: Ref) {
   const q = ref.start
-    ? `limit=${WIN + 10}&before_timestamp=${ref.start + (WIN + 5) * STEP_S}`
+    ? `limit=${WIN + PRE + 10}&before_timestamp=${ref.start + (WIN + 5) * STEP_S}`
     : 'limit=1000';
   const j = await cg(env, `/pools/${ref.pool}/ohlcv/minute?aggregate=1&currency=usd&include_empty_intervals=true&${q}`);
   const base = j.meta?.base ?? {};
@@ -73,7 +74,7 @@ async function step(env: Env): Promise<string> {
       const info: PoolInfo = { ...ref, token: base.address ?? ref.token, symbol: base.symbol ?? ref.symbol, name: base.name ?? ref.name };
       let s = findStretches(info, list, ref.start ? 1 : 3);
       if (ref.start) s = s.filter((x) => Math.abs(x.start - ref.start!) < WIN * STEP_S).slice(0, 3);
-      else s = s.filter((_, i) => i % 3 === 0).slice(-12); // keep stored job small
+      else s = s.filter((_, i) => i % 3 === 0).slice(-10); // keep stored job small
       job.found.push(...s);
     } catch (e) { console.log('skip', ref.pool, String(e)); }
   }
@@ -84,7 +85,9 @@ async function step(env: Env): Promise<string> {
   const daily = pickDaily(job.found, date, 6, used);
   if (daily.length < 6) throw new Error(`only ${daily.length} daily charts; keeping last set`);
   const practice = pickPractice(job.found, daily, date);
-  await env.TT.put(`set:${date}`, JSON.stringify({ date, builtAt: Date.now(), daily, practice }), { expirationTtl: 3 * 86400 });
+  let tokens: Record<string, TokenInfo> = {};
+  try { tokens = await tokenInfo(env, [...daily, ...practice].map((s) => s.token)); job.calls += 2; } catch (e) { console.log('token info', String(e)); }
+  await env.TT.put(`set:${date}`, JSON.stringify({ date, builtAt: Date.now(), daily, practice, tokens }), { expirationTtl: 3 * 86400 });
   await env.TT.put('latest', date);
   await env.TT.put('used', JSON.stringify([...used, ...daily.map((s) => s.id)].slice(-60)));
   const lib: Ref[] = (await env.TT.get('lib', 'json')) ?? [];
@@ -96,12 +99,33 @@ async function step(env: Env): Promise<string> {
   return `built ${date}: ${daily.map((s) => s.kind).join(',')} + ${practice.length} practice, ${job.calls} calls`;
 }
 
+/** Name, ticker and image for each token, cached in KV for 30 days. Up to 30 addresses per call. */
+async function tokenInfo(env: Env, addrs: string[]) {
+  const out: Record<string, TokenInfo> = {};
+  const need: string[] = [];
+  for (const a of [...new Set(addrs)]) {
+    const hit = (await env.TT.get(`tok:${a}`, 'json')) as TokenInfo | null;
+    if (hit) out[a] = hit; else need.push(a);
+  }
+  for (let i = 0; i < need.length; i += 30) {
+    await sleep(2200);
+    const j = await cg(env, `/tokens/multi/${need.slice(i, i + 30).join(',')}`);
+    for (const d of j.data ?? []) {
+      const a = d.attributes;
+      const t: TokenInfo = { name: a.name, symbol: a.symbol, image: /^https:\/\//.test(a.image_url ?? '') ? a.image_url : null };
+      out[a.address] = t;
+      await env.TT.put(`tok:${a.address}`, JSON.stringify(t), { expirationTtl: 30 * 86400 });
+    }
+  }
+  return out;
+}
+
 // What the app gets during play: no pool, token, symbol or name (those come at the reveal).
-const hide = (s: Stretch, i: number) => ({ i, candles: s.candles, supply: s.supply, ageMin: Math.max(0, Math.round((s.start - s.createdAt) / 60)) });
+const hide = (s: Stretch, i: number) => ({ i, candles: s.candles, pre: s.pre ?? [], supply: s.supply, ageMin: s.createdAt > 1e9 && s.start - s.createdAt < 365 * 86400 ? Math.max(0, Math.round((s.start - s.createdAt) / 60)) : null });
 
 async function currentSet(env: Env) {
   const d = (await env.TT.get(`set:${today()}`)) ? today() : await env.TT.get('latest');
-  return d ? ((await env.TT.get(`set:${d}`, 'json')) as { date: string; daily: Stretch[]; practice: Stretch[] }) : null;
+  return d ? ((await env.TT.get(`set:${d}`, 'json')) as { date: string; daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> }) : null;
 }
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
@@ -123,11 +147,15 @@ export default {
       // body: { date, mode: "daily" | "practice", i, buy, sell }  (buy/sell = play candle index or null)
       const b: any = await req.json().catch(() => null);
       if (!b || typeof b.i !== 'number') return json({ error: 'bad request' }, 400);
-      const set = (await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[]; practice: Stretch[] } | null;
+      const set = (await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> } | null;
       const s = set?.[b.mode === 'practice' ? 'practice' : 'daily']?.[b.i];
       if (!s) return json({ error: 'chart not found' }, 404);
       const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
-      return json({ ...score(s.candles, { buy: num(b.buy), sell: num(b.sell) }), symbol: s.symbol, attribution: 'Data by CoinGecko' });
+      const tok = set?.tokens?.[s.token];
+      return json({
+        ...score(s.candles, { buy: num(b.buy), sell: num(b.sell) }),
+        symbol: tok?.symbol ?? s.symbol, name: tok?.name ?? s.name, image: tok?.image ?? null, attribution: 'Data by CoinGecko',
+      });
     }
     if (url.pathname === '/admin/step' && admin) {
       try { return json({ ok: true, msg: await step(env) }); } catch (e) { return json({ ok: false, msg: String(e) }, 500); }

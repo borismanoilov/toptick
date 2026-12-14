@@ -11,13 +11,14 @@ export type Stretch = PoolInfo & {
   id: string;            // `${pool}:${start}`
   start: number;         // unix seconds of first candle (history included)
   candles: Candle[];     // HIST + PLAY candles, oldest first
+  pre?: Candle[];        // up to PRE extra minutes before the window, for context only (never scored)
   B: number;             // best buy-then-sell return in the play part
   end: number;           // last play close / first play close - 1
   kind: Kind;
   playVol: number;
 };
 
-export const HIST = 20, PLAY = 60, WIN = HIST + PLAY, STEP_S = 60;
+export const HIST = 20, PLAY = 60, WIN = HIST + PLAY, STEP_S = 60, PRE = 60;
 export const MIN_PLAY_VOL = 20_000, MAX_EMPTY = 0.25, MIN_B = 0.5;
 export const DOWN_AT = -0.3, UP_AT = 0.5;
 const BAD_NAME = /(nigg|fag|retard|hitler|nazi|rape|kike|porn|sex|cum|jew|pedo)/i;
@@ -45,7 +46,10 @@ export function findStretches(info: PoolInfo, candles: Candle[], step = 5): Stre
     const B = bestReturn(play);
     if (B < MIN_B) continue;
     const end = play[PLAY - 1].c / play[0].c - 1;
-    out.push({ ...info, id: `${info.pool}:${w[0].t}`, start: w[0].t, candles: w, B, end, kind: kindOf(end), playVol });
+    // extra context before the window: the contiguous run of minutes just before it
+    const pre: Candle[] = [];
+    for (let j = s - 1; j >= Math.max(0, s - PRE) && candles[j + 1].t - candles[j].t === STEP_S; j--) pre.unshift(candles[j]);
+    out.push({ ...info, id: `${info.pool}:${w[0].t}`, start: w[0].t, candles: w, pre, B, end, kind: kindOf(end), playVol });
   }
   return out;
 }

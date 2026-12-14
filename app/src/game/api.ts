@@ -1,11 +1,12 @@
 export const API = 'https://toptick.toptick-server.workers.dev'
 
 export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number }
-export type ChartData = { i: number; candles: Candle[]; supply: number | null; ageMin: number }
+export type ChartData = { i: number; candles: Candle[]; pre: Candle[]; supply: number | null; ageMin: number | null }
 export type DaySet = { date: string; charts: ChartData[] }
 export type RevealResult = {
   points: number; callout: string; r: number | null; B: number; end: number;
-  best: { buy: number; sell: number }; tag: string; symbol: string
+  best: { buy: number; sell: number }; tag: string; worst: number | null
+  symbol: string; name: string; image: string | null
 }
 
 async function get<T>(path: string): Promise<T> {

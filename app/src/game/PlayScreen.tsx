@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, AppState, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import type { ChartData } from './api'
-import { Chart } from './Chart'
+import { Chart, type Win } from './Chart'
 import { age, money, pct, usd } from './format'
+import { buzz } from './fx'
 import { Slots } from './Slots'
 import { C, F, HIST, LIFT_GRACE_MS, PLAY, TICK_MS } from './theme'
 
@@ -16,10 +17,15 @@ type Props = {
   onDone: (t: { buy: number | null; sell: number | null }) => void
 }
 
+const COUNT_FROM = 5, COUNT_MS = 1000, RESUME_FROM = 3, SLIDE_MS = 700
+
 export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Props) {
-  const { candles } = chart
-  const [shown, setShown] = useState(HIST + 1) // first play candle visible
-  const [count, setCount] = useState<number | null>(3)
+  const all = useMemo(() => [...(chart.pre ?? []), ...chart.candles], [chart])
+  const P = chart.pre?.length ?? 0, p0 = P + HIST, end = p0 + PLAY
+  const [shown, setShown] = useState(p0 + 1) // first play candle visible
+  const [count, setCount] = useState<number | null>(COUNT_FROM)
+  const [view, setView] = useState<Win>({ start: 0, count: p0 + 1 }) // countdown: all history fills the width
+  const [slid, setSlid] = useState(false)
   const [entry, setEntry] = useState<number | null>(null)
   const [exit, setExit] = useState<number | null>(null)
   const holding = entry !== null && exit === null
@@ -29,7 +35,7 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
   const pressed = useRef(false), liftTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const paused = useRef(false), finished = useRef(false)
   shownRef.current = shown; entryRef.current = entry; exitRef.current = exit
-  const idx = () => shownRef.current - 1 - HIST // latest play candle
+  const idx = () => shownRef.current - 1 - p0 // latest play candle
 
   const finish = useCallback(() => {
     if (finished.current) return
@@ -39,64 +45,91 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
     onDone({ buy: entryRef.current, sell: entryRef.current === null ? null : exitRef.current ?? PLAY - 1 })
   }, [onDone])
 
-  // 3-2-1, then candles tick in
+  // countdown, one buzz per number
   useEffect(() => {
     if (count === null) return
-    const t = setTimeout(() => setCount(count > 1 ? count - 1 : null), 600)
+    buzz.tick()
+    const t = setTimeout(() => setCount(count > 1 ? count - 1 : null), COUNT_MS)
     return () => clearTimeout(t)
   }, [count])
 
+  // after the first countdown: history slides left to make room for the 60 play minutes
   useEffect(() => {
-    if (count !== null) return
+    if (count !== null || slid) return
+    buzz.go()
+    const from = { start: 0, count: p0 + 1 }, to = { start: P, count: HIST + PLAY }
+    const t0 = Date.now()
+    let raf = 0
+    const step = () => {
+      const k = Math.min(1, (Date.now() - t0) / SLIDE_MS), e = 1 - Math.pow(1 - k, 3)
+      setView({ start: from.start + (to.start - from.start) * e, count: from.count + (to.count - from.count) * e })
+      if (k < 1) raf = requestAnimationFrame(step); else setSlid(true)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [count, slid, P, p0])
+
+  useEffect(() => {
+    if (count !== null || !slid) return
     // came back from a pause with no finger on the pad: sell where we stopped
-    if (entryRef.current !== null && exitRef.current === null && !pressed.current) setExit(idx())
+    if (entryRef.current !== null && exitRef.current === null && !pressed.current) { setExit(idx()); buzz.sell() }
+    // finger already on the pad when trading starts = buy the first candle
+    if (entryRef.current === null && pressed.current && !finished.current) { setEntry(idx()); buzz.buy() }
     const t = setInterval(() => {
       if (paused.current) return
-      if (shownRef.current >= HIST + PLAY) { clearInterval(t); finish(); return }
-      setShown((s) => s + 1)
+      if (shownRef.current >= end) { clearInterval(t); finish(); return }
+      setShown((v) => v + 1)
     }, TICK_MS)
     return () => clearInterval(t)
-  }, [count, finish])
+  }, [count, slid, finish, end])
 
   // App to background: stop the clock, never count a system-cancelled touch as a sell
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') {
         paused.current = true
         if (liftTimer.current) { clearTimeout(liftTimer.current); liftTimer.current = null }
       } else if (paused.current) {
         paused.current = false
-        if (!finished.current) setCount(3)
+        if (!finished.current) setCount(RESUME_FROM)
       }
     })
     return () => sub.remove()
   }, [])
 
+  const running = count === null && slid
   const onIn = () => {
     pressed.current = true
-    if (count !== null || finished.current) return
+    if (!running || finished.current) return
     if (liftTimer.current) { clearTimeout(liftTimer.current); liftTimer.current = null; return } // micro-lift ignored
-    if (entryRef.current === null) setEntry(idx())
+    if (entryRef.current === null) { setEntry(idx()); buzz.buy() }
   }
   const onOut = () => {
     pressed.current = false
     if (entryRef.current === null || exitRef.current !== null || paused.current) return
     const at = idx()
-    liftTimer.current = setTimeout(() => { liftTimer.current = null; setExit(at) }, LIFT_GRACE_MS)
+    liftTimer.current = setTimeout(() => { liftTimer.current = null; setExit(at); buzz.sell() }, LIFT_GRACE_MS)
   }
 
-  // hero number
-  const last = candles[shown - 1]
-  const live = entry !== null ? (candles[HIST + (exit ?? idx())].c / candles[HIST + entry].c - 1) : null
-  const peak = Math.max(...candles.slice(0, shown).map((k) => k.h))
-  const fromPeak = last.c / peak - 1
-  const mins = chart.ageMin + Math.max(0, shown - 1)
+  // hero number and clues, all from candles already on screen
+  const last = all[shown - 1]
+  const live = entry !== null ? (all[p0 + (exit ?? idx())].c / all[p0 + entry].c - 1) : null
+  const v0 = Math.max(0, Math.ceil(view.start - 0.01))
+  const firstVis = all[v0]
+  const peak = Math.max(...all.slice(v0, shown).map((k) => k.h))
+  const offPeak = last.c / peak - 1
+  const chg = last.c / (firstVis.o || firstVis.c) - 1
+  const mins = chart.ageMin === null ? null : Math.max(0, chart.ageMin + (shown - 1 - P))
+  const total = scores.reduce((a, b) => a + b, 0)
 
   return (
     <View style={s.root}>
       <View style={s.top}>
         <View style={{ flex: 1 }}><Slots scores={scores} current={index} /></View>
-        <Text style={s.bag}>{money(bag)}</Text>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={s.score}>{total}<Text style={s.scoreOf}>/600</Text></Text>
+          <Text style={s.bag}>{money(bag)}</Text>
+        </View>
       </View>
 
       <View style={s.hero}>
@@ -108,23 +141,24 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, onDone }: Pro
         ) : (
           <>
             <Text style={s.heroLbl}>{exit === null ? 'YOU' : 'SOLD'}</Text>
-            <Text style={[s.heroNum, { color: live >= 0 ? C.up : C.dn }]} numberOfLines={1} adjustsFontSizeToFit><Text style={s.heroArrow}>{live >= 0 ? "▲" : "▼"}</Text>{(live >= 0 ? "+" : "-") + (Math.abs(live) * 100).toFixed(1) + "%"}</Text>
+            <Text style={[s.heroNum, { color: live >= 0 ? C.up : C.dn }]} numberOfLines={1} adjustsFontSizeToFit><Text style={s.heroArrow}>{live >= 0 ? '▲' : '▼'}</Text>{(live >= 0 ? '+' : '-') + (Math.abs(live) * 100).toFixed(1) + '%'}</Text>
           </>
         )}
         <View style={s.meta}>
-          <Text style={s.metaTxt}>AGE <Text style={s.metaVal}>{age(mins)}</Text></Text>
-          <Text style={s.metaTxt}>PEAK <Text style={[s.metaVal, { color: fromPeak < -0.005 ? C.dn : C.fg }]}>{fromPeak < -0.005 ? pct(fromPeak, 0) : 'AT PEAK'}</Text></Text>
+          {mins !== null && <Text style={s.metaTxt}>AGE <Text style={s.metaVal}>{age(mins)}</Text></Text>}
+          <Text style={s.metaTxt}>CHG <Text style={[s.metaVal, { color: chg >= 0 ? C.up : C.dn }]}>{pct(chg, 0)}</Text></Text>
+          <Text style={s.metaTxt}>OFF PEAK <Text style={[s.metaVal, { color: offPeak < -0.005 ? C.dn : C.fg }]}>{(offPeak * 100).toFixed(0)}%</Text></Text>
         </View>
       </View>
 
       <View style={s.chart}>
-        <Chart candles={candles} shown={shown} entry={entry} exit={exit} />
+        <Chart all={all} p0={p0} shown={shown} view={view} entry={entry} exit={exit} />
         {count !== null && (
           <View style={s.countWrap} pointerEvents="none"><Text style={s.count}>{count}</Text></View>
         )}
       </View>
 
-      <Pad holding={holding} done={exit !== null} pulse={firstEver && entry === null && count === null} onIn={onIn} onOut={onOut} />
+      <Pad holding={holding} done={exit !== null} pulse={firstEver && entry === null && running} onIn={onIn} onOut={onOut} />
       <Text style={s.attr}>Powered by CoinGecko</Text>
     </View>
   )
@@ -151,12 +185,14 @@ function Pad({ holding, done, pulse, onIn, onOut }: { holding: boolean; done: bo
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg, paddingTop: 8 },
   top: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, paddingHorizontal: 16 },
-  bag: { fontFamily: F.m, color: C.fg, fontSize: 12 },
+  score: { fontFamily: F.b, color: C.fg, fontSize: 16 },
+  scoreOf: { fontFamily: F.m, color: C.dim, fontSize: 11 },
+  bag: { fontFamily: F.m, color: C.dim, fontSize: 11, marginTop: 1 },
   hero: { paddingHorizontal: 16, paddingTop: 14 },
   heroArrow: { fontSize: 28 },
   heroLbl: { fontFamily: F.m, color: C.dim, fontSize: 10, letterSpacing: 1.5 },
   heroNum: { fontFamily: F.b, color: C.fg, fontSize: 44, letterSpacing: -1.5, lineHeight: 52 },
-  meta: { flexDirection: 'row', gap: 18, marginTop: 2 },
+  meta: { flexDirection: 'row', gap: 14, marginTop: 2, flexWrap: 'wrap' },
   metaTxt: { fontFamily: F.r, color: C.dim, fontSize: 10, letterSpacing: 1 },
   metaVal: { fontFamily: F.m, color: C.fg },
   chart: { flex: 1, marginTop: 8, borderTopWidth: 1, borderTopColor: C.line },

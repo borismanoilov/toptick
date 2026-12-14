@@ -37,17 +37,19 @@ export default function Game() {
   if (err) return (
     <Center><Pressable onPress={load}><Text style={{ fontFamily: F.b, color: C.acc, fontSize: 18 }}>RETRY</Text></Pressable></Center>
   )
-  if (!set || phase.k === 'scoring') return <Center><ActivityIndicator color={C.acc} /></Center>
+  if (!set) return <Center><ActivityIndicator color={C.acc} /></Center>
   const chart = set.charts[i]
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      {phase.k === 'play' ? (
-        <PlayScreen key={i} chart={chart} index={i} scores={scores} bag={bag} firstEver={i === 0} onDone={done} />
-      ) : (
-        <Reveal chart={chart} trade={phase.trade} result={phase.result} bagBefore={phase.bagBefore} bagAfter={bag}
+      <View style={{ flex: 1 }}>
+      {/* the finished chart stays underneath; the reveal card slides up over it */}
+      <PlayScreen key={i} chart={chart} index={i} scores={phase.k === 'reveal' ? scores.slice(0, -1) : scores} bag={phase.k === 'reveal' ? phase.bagBefore : bag} firstEver={i === 0} onDone={done} />
+      {phase.k === 'reveal' && (
+        <Reveal key={`r${i}`} chart={chart} trade={phase.trade} result={phase.result} bagBefore={phase.bagBefore} bagAfter={bag}
           onNext={() => { setI((i + 1) % set.charts.length); setPhase({ k: 'play' }) }} />
       )}
+      </View>
     </SafeAreaView>
   )
 }
