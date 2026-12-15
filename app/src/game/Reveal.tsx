@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Dimensions, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { Attribution } from './Attribution'
 import type { ChartData, RevealResult } from './api'
 import { BEST, Chart } from './Chart'
 import { money, pct } from './format'
@@ -140,6 +141,7 @@ export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, next
               <Text style={[s.legendTxt, { color: C.acc }]}>■ YOU</Text>
               <Text style={[s.legendTxt, { color: BEST }]}>■ BEST</Text>
               {result.worst != null && result.worst !== trade.buy && result.worst !== sell && <Text style={[s.legendTxt, { color: C.dn }]}>✕ WORST</Text>}
+              <Attribution style={s.attr} />
             </View>
             <View style={{ flex: 1 }}>
               <Chart all={all} p0={P + HIST} shown={all.length} view={{ start: P, count: HIST + PLAY }}
@@ -164,7 +166,6 @@ export function Reveal({ chart, trade, result, bagBefore, bagAfter, onNext, next
               <Text style={s.bag}>{money(bagBefore)} → <Text style={{ color: Math.round(bagAfter) === Math.round(bagBefore) ? C.fg : bagAfter > bagBefore ? C.up : C.dn }}>{money(bagAfter)}</Text></Text>
             </View>
             <Pressable onPress={onNext} style={s.next}><Text style={s.nextTxt}>{nextLabel}</Text></Pressable>
-            <Text style={s.attr}>Powered by CoinGecko</Text>
           </Animated.View>
         </Pressable>
       </Animated.View>
@@ -231,11 +232,11 @@ const s = StyleSheet.create({
   meter: { height: 10, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, marginTop: 6 },
   meterFill: { height: '100%' },
   capt: { fontFamily: F.m, color: C.dim, fontSize: 10, marginTop: 4, letterSpacing: 1 },
-  bottom: { paddingHorizontal: 12, gap: 10, paddingTop: 10 },
+  bottom: { paddingHorizontal: 12, gap: 10, paddingTop: 10, paddingBottom: 12 },
   tagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   tag: { fontFamily: F.b, color: C.bg, backgroundColor: C.fg, fontSize: 13, letterSpacing: 1.5, paddingHorizontal: 10, paddingVertical: 6 },
   bag: { fontFamily: F.m, color: C.dim, fontSize: 12 },
   next: { height: 60, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center' },
   nextTxt: { fontFamily: F.b, color: C.bg, fontSize: 20, letterSpacing: 3 },
-  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 4, paddingBottom: 6 },
+  attr: { marginLeft: 'auto' },
 })

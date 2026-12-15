@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
 import { useDerivedValue, useSharedValue, withTiming, Easing as REasing } from 'react-native-reanimated'
 
+import { Attribution } from './Attribution'
 import type { DayResult } from './api'
 import { money } from './format'
 import { buzz } from './fx'
@@ -100,7 +101,7 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, o
         <SaveButton date={date} sign={res?.sign ?? null} />
         <Pressable onPress={share} style={[s.share, (!fonts || sharing) && { opacity: 0.6 }]}><Text style={s.shareTxt}>SHARE</Text></Pressable>
       </View>
-      <Text style={s.attr}>Powered by CoinGecko</Text>
+      <Attribution style={s.attr} />
     </View>
   )
 }
@@ -248,7 +249,7 @@ const s = StyleSheet.create({
   chip: { flex: 1, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, paddingVertical: 10, paddingHorizontal: 10 },
   chipLbl: { fontFamily: F.m, color: C.dim, fontSize: 9, letterSpacing: 1 },
   chipVal: { fontFamily: F.b, fontSize: 20, marginTop: 4 },
-  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 16, marginBottom: 4 },
+  attr: { textAlign: 'right', paddingHorizontal: 16, marginBottom: 4 },
   ptsTxt: { position: 'absolute', left: 0, width: 52, textAlign: 'center', fontFamily: F.b, fontSize: 11 },
   root: { flex: 1, backgroundColor: C.bg },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 14 },

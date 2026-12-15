@@ -2,6 +2,7 @@ import { Circle, DashPathEffect, Group, LinearGradient, Line, Path, Rect, Skia, 
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 
+import { ATTRIBUTION } from './Attribution'
 import { CALLOUT_COL, article } from './trader'
 import { C } from './theme'
 
@@ -109,7 +110,7 @@ function Card({ d, f }: { d: ShareData; f: Fonts }) {
 
       <Text x={PAD} y={1222} text={typeLine} font={f.xs} color={C.dim} />
       <Text x={PAD} y={1300} text={d.type} font={f.big} color={C.acc} />
-      <Text x={right(f.xs, 'Powered by CoinGecko')} y={1300} text="Powered by CoinGecko" font={f.xs} color={C.dim} />
+      <Text x={right(f.xs, ATTRIBUTION)} y={1222} text={ATTRIBUTION} font={f.xs} color={C.dim} />
     </Group>
   )
 }

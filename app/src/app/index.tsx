@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { Attribution } from '@/game/Attribution'
 import { getPractice, getToday, type DaySet } from '@/game/api'
 import { Day, runDone } from '@/game/Day'
 import { fx, preloadSounds, setMuted } from '@/game/fx'
@@ -90,7 +91,7 @@ function About({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Text style={s.rowLbl}>SOUND</Text>
           <Text style={[s.rowVal, { color: on ? C.acc : C.dim }]}>{on ? 'ON' : 'OFF'}</Text>
         </Pressable>
-        <Text style={s.cg}>Powered by CoinGecko</Text>
+        <Attribution style={s.cg} />
         <Text style={s.legal}>No real money. Not financial advice.</Text>
         <Pressable onPress={onClose} style={s.close}><Text style={s.closeTxt}>CLOSE</Text></Pressable>
       </Animated.View>

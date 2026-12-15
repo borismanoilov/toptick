@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, AppState, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { Attribution } from './Attribution'
 import type { ChartData } from './api'
 import { Chart, type Win } from './Chart'
 import { age, money, pct, usd } from './format'
@@ -159,8 +160,8 @@ export function PlayScreen({ chart, index, scores, bag, firstEver, label, onDone
         )}
       </View>
 
+      <Attribution link={false} style={s.attr} />
       <Pad holding={holding} done={exit !== null} pulse={firstEver && entry === null && running} onIn={onIn} onOut={onOut} />
-      <Text style={s.attr}>Powered by CoinGecko</Text>
     </View>
   )
 }
@@ -205,5 +206,5 @@ const s = StyleSheet.create({
   padDone: { borderColor: C.line },
   padTxt: { fontFamily: F.b, color: C.acc, fontSize: 22, letterSpacing: 3 },
   ring: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: C.acc },
-  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 16, paddingVertical: 8 },
+  attr: { textAlign: 'right', paddingHorizontal: 16, paddingBottom: 8 },
 })

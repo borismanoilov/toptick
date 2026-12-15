@@ -17,7 +17,7 @@
       ],
       "package": "com.toptick.app",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 1
+      "versionCode": 2
     },
     "experiments": {
       "reactCompiler": true,
@@ -54,6 +54,6 @@
     "scheme": "toptick",
     "slug": "toptick",
     "userInterfaceStyle": "dark",
-    "version": "1.0.0"
+    "version": "1.0.1"
   }
 }
