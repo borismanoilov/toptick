@@ -1,5 +1,6 @@
 // TOP TICK Worker: builds the daily chart set from CoinGecko onchain data and serves it.
 // The CoinGecko key only lives here (Worker secret). The app never calls CoinGecko.
+import { ASSET_LINKS, ICON_PNG } from './identity.ts';
 import { score, points, randomTotals, distribution } from './score.ts';
 import { HIST, PLAY, bestReturn } from './picker.ts';
 import { findStretches, pickDaily, pickPractice, type Candle, type PoolInfo, type Stretch, WIN, STEP_S, PRE } from './picker.ts';
@@ -224,6 +225,8 @@ export default {
       for (const r of add) if (!lib.some((x) => x.token === r.token && x.start === r.start)) lib.push(r);
       await env.TT.put('lib', JSON.stringify(lib)); return json({ ok: true, lib: lib.length });
     }
+    if (url.pathname === '/.well-known/assetlinks.json') return json(ASSET_LINKS);
+    if (url.pathname === '/icon.png') return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/') return json({ ok: true, name: 'toptick', data: 'CoinGecko' });
     return json({ error: 'not found' }, 404);
   },

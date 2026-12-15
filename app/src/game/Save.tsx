@@ -21,7 +21,7 @@ function errMsg(e: unknown) {
 
 /** Connect with Mobile Wallet Adapter, sign the day's score message, server verifies and saves. */
 export function SaveButton({ date, sign }: { date: string; sign: string | null }) {
-  const { account, connect, signMessages } = useMobileWallet()
+  const { signMessages, store } = useMobileWallet()
   const [st, setSt] = useState<St>(() => {
     const a = savedAddress(date)
     return a ? { k: 'saved', addr: a } : { k: 'idle' }
@@ -31,8 +31,11 @@ export function SaveButton({ date, sign }: { date: string; sign: string | null }
     if (!sign || st.k === 'busy' || st.k === 'saved') return
     setSt({ k: 'busy' })
     try {
-      const acc = account ?? (await connect())
+      // signMessages connects first if needed, so connect + sign is ONE wallet session.
+      // Two back-to-back sessions (connect, then sign) can cancel each other.
       const signed = await signMessages(new TextEncoder().encode(sign))
+      const acc = store.$selectedAccount.get()
+      if (!acc) throw new Error('no account')
       const r = await save({ date, device: deviceId(), address: acc.address, signed: getBase64Decoder().decode(signed) })
       setSavedAddress(date, r.address)
       buzz.go()

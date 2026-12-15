@@ -25,7 +25,7 @@ type Props = {
   onHome: () => void
 }
 
-const CURVE_H = 132, CURVE_MS = 1300
+const CURVE_H = 120, CURVE_MS = 1300
 
 export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, onHome }: Props) {
   const total = rounds.reduce((a, r) => a + r.points, 0)
@@ -82,7 +82,7 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, o
         ) : <ActivityIndicator color={C.acc} size="small" />}
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 8 }}>
         <Text style={s.lbl}>TRADE LOG</Text>
         <TradeLog rounds={rounds} onOpen={onOpen} />
         <View style={s.typeBox}>
@@ -94,13 +94,13 @@ export function Result({ date, day, rounds, bag, res, failed, onRetry, onOpen, o
           <Text style={s.bag}>{money(1000)} → <Text style={{ color: bag > 1000 ? C.up : bag < 1000 ? C.dn : C.fg }}>{money(bag)}</Text></Text>
         </View>
         <Stats rounds={rounds} />
-        <Text style={s.attr}>Powered by CoinGecko</Text>
       </ScrollView>
 
       <View style={s.bottom}>
         <SaveButton date={date} sign={res?.sign ?? null} />
         <Pressable onPress={share} style={[s.share, (!fonts || sharing) && { opacity: 0.6 }]}><Text style={s.shareTxt}>SHARE</Text></Pressable>
       </View>
+      <Text style={s.attr}>Powered by CoinGecko</Text>
     </View>
   )
 }
@@ -171,7 +171,7 @@ function YouLabel({ x, w }: { x: number; w: number }) {
   return <Animated.Text style={[s.you, { opacity: o, left: Math.max(0, Math.min(w - 30, x - 15)) }]}>YOU</Animated.Text>
 }
 
-const LOG_H = 234, LOG_PAD_L = 30, LOG_PAD_B = 36, LOG_PAD_T = 36
+const LOG_H = 204, LOG_PAD_L = 30, LOG_PAD_B = 32, LOG_PAD_T = 36
 
 /** x = charts 1-6, y = 0-100 points. Each chart drops in as a glowing candle on a stem. Tap to reopen. */
 function TradeLog({ rounds, onOpen }: { rounds: Round[]; onOpen: (i: number) => void }) {
@@ -248,7 +248,7 @@ const s = StyleSheet.create({
   chip: { flex: 1, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, paddingVertical: 10, paddingHorizontal: 10 },
   chipLbl: { fontFamily: F.m, color: C.dim, fontSize: 9, letterSpacing: 1 },
   chipVal: { fontFamily: F.b, fontSize: 20, marginTop: 4 },
-  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 16, marginTop: 14 },
+  attr: { fontFamily: F.r, color: C.dim, fontSize: 10, textAlign: 'right', paddingHorizontal: 16, marginBottom: 4 },
   ptsTxt: { position: 'absolute', left: 0, width: 52, textAlign: 'center', fontFamily: F.b, fontSize: 11 },
   root: { flex: 1, backgroundColor: C.bg },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 14 },

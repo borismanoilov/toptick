@@ -135,6 +135,15 @@ export const Chart = memo(function Chart({ all, p0, shown, view, slideMs = 0, en
     stopP = top * (1 - STOP)
   }
   const stopY = stopP !== null ? Y(stopP) : null
+  // right-hand labels: keep STOP and MA clear of the NOW tag and of each other
+  const nowY = Y(last.c)
+  const clear = (y: number, from: number, gap: number) => (Math.abs(y - from) < gap ? from + (y >= from ? gap : -gap) : y)
+  const stopLblY = stopY !== null ? clear(stopY, nowY, 15) : null
+  let maLblY = lastMa != null ? clear(Y(lastMa), nowY, 15) : 0
+  if (stopLblY !== null && Math.abs(maLblY - stopLblY) < 12) {
+    maLblY = stopLblY + (maLblY >= stopLblY ? 12 : -12)
+    if (Math.abs(maLblY - nowY) < 15) maLblY = stopLblY + (stopLblY >= nowY ? 12 : -12)
+  }
   const plotR = w - PAD_R
   const spikes: number[] = []
   for (let i = Math.max(0, Math.floor(v.start)); i < shown; i++) if (spike[i]) spikes.push(i)
@@ -167,10 +176,10 @@ export const Chart = memo(function Chart({ all, p0, shown, view, slideMs = 0, en
         {stopY !== null && stopY >= TOP && stopY <= TOP + priceH && (
           <Group>
             <Line p1={vec(0, stopY)} p2={vec(plotR + 2, stopY)} color={C.dn} strokeWidth={1.2}><DashPathEffect intervals={[6, 4]} /></Line>
-            {fontB && <Text x={plotR + 6} y={stopY + 3.5 + (Math.abs(stopY - Y(last.c)) < 14 ? 14 : 0)} text="STOP" font={fontB} color={C.dn} />}
+            {fontB && <Text x={plotR + 6} y={stopLblY! + 3.5} text="STOP" font={fontB} color={C.dn} />}
           </Group>
         )}
-        {!best && lastMa != null && font && <Text x={plotR + 6} y={Y(lastMa) + 3.5 + (Math.abs(Y(lastMa) - Y(last.c)) < 14 ? 14 : 0)} text={`MA${MA_N}`} font={font} color={C.dim} />}
+        {!best && lastMa != null && font && <Text x={plotR + 6} y={maLblY + 3.5} text={`MA${MA_N}`} font={font} color={C.dim} />}
         {!best && (
           <Group>
             <Rect x={plotR + 2} y={Y(last.c) - 8} width={PAD_R - 4} height={16} color={C.acc} />

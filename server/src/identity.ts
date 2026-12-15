@@ -1,0 +1,13 @@
+// Lets wallets verify that this web address and the Android app belong together.
+// Public data only: the package name and the fingerprint of the release certificate.
+export const ASSET_LINKS = [{
+  relation: ['delegate_permission/common.handle_all_urls'],
+  target: {
+    namespace: 'android_app',
+    package_name: 'com.toptick.app',
+    sha256_cert_fingerprints: ['69:53:64:12:16:AF:64:75:D8:A6:C0:81:88:9E:A8:82:49:1F:BF:99:22:AC:6C:11:76:5F:5F:19:ED:52:11:00'],
+  },
+}];
+
+// App icon shown by the wallet (192px, made by app/scripts/make-icon.py).
+export const ICON_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAAYFBMVEXz/z/s/z7k/zzj/zzk/Tzh/Dvg+zurvS91fHZ0enVxd3JudG9tc25scm1dZE5FSUEtLy0YGhUNDwwNDgwMDQwLDQsLDAsLDAoKDAoKCwoJCwoICQgGBwcEBQQDAwMAAAeVtJOnAAAD4klEQVR42u3c23qiMBQFYKknzodAwUCi7/+WEyQJoJUyfmPNnq51x+4Nf6PmCBtOPBsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAe8MlWpHEX0FzWRDSuAiqRHVckF5WjAHY5blYku5TuArzD/pscPKcBm/3HN9lvAHgpYPYR2up7pvQR8qZfV+8q2M5rDrdAI/JslqOnPlF77zivFms7gvd3ZNevRP+hJ9KRqaFEOQmTGpBKNq03VAZzbGwBRnI0CgAAAAAAAAAAvCOlWT+ZjIV0SgqAdmk02jgPOHVssoLi7fr5zHidisZ1QCOKw+MZ2fFSUQDs9MT4YObE5tojAvC2jxYkAAAAAAAAAAAAAFTq6hq6AHm+pqMK6PQ+QNHRBNQi9QNfpRA1VUCYqESEAUEcRVEIAAAAAADAXy0a6nBpANLUSABqu4PdGkCrd7BZ5T6gFkUyJrpmvM5kRQAQhCbD/Uf20s/OFABRbKIBppAENADmH3+XxAcAgPWAOJnFMUA95DEgDlNWjGFZkDgFkEMWAEEqOht+zn2XAG2ZpVmaphlrFwBtbVNKxwAs8YMg8BPWLQAmf6vOzgGiRHVTlAGh6mVDAAAAAICfBZh+iVuA7ayeAexunh/Y7V98VqKTJq0G1GdT6Z4AbDydD31axeRFLdCx3IzNcg0YC3YLYC2gK8bjQYdesP04jJVXAGo1nnk82c3Nna0EqAiddjyx1epSx/lLAEFyM9mN7WT3CcCpGTI99KdL/FWA+OFU6wkA/+FTi/8RIJ6GICAMpgnJAcIknSYJiQH6m+jML6DoztlwZ6QAspxMdikCJjdRLbTA4qSeAsCOk6QU9FpA1WYPRqZhtAQ4DI+vOgWIpj+2fhgtArz+8dXUMUB81+F9DShlqt8CICunAIur0/yLh1tFw2kCzMOtDXcEcLfFFN9vMfGffzXJeoBvv7tm3mPGTT4BgFqyyG3S8NoIY6HoaucBvLX919lsdNs+TXDuPsCuvlTjWYlqqHzWJABrDnsAAABlgGSVCZMkW0AfiVaR9FpA7WDfDPTjBUDYr+VFTgHUP9Sf5trXPgT4/SjCdwwwPwQRRwuAbFh6cQywvLQ4X5HX68+cEwWcHp4JeQ8gvDnMN57mC/JXjJP//QZHYL66GmAuA58A4CSKcVw/NEEyGeiL2v2XRXa2/xJ6j6wdKyfuPqA2A4jabrNyW+KUXte5tNENAAC/BND3YRFlgOq7vj70RwNQ6skAa6m+9XiYk0nOqQLqt/deeHE2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8Y8AfoOgfc2h/8twAAAABJRU5ErkJggg==';
