@@ -9,7 +9,7 @@ import type { PropsWithChildren, ReactNode } from 'react'
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 
-const identity: AppIdentity = { name: 'TOP TICK', uri: 'app://app' }
+const identity: AppIdentity = { name: 'TOP TICK', uri: 'https://toptick.toptick-server.workers.dev' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

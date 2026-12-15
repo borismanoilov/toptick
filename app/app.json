@@ -2,7 +2,7 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0A0B0A",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -10,18 +10,16 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "package": "com.anonymous.app",
-      "predictiveBackGestureEnabled": false
+      "package": "com.toptick.app",
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
     },
     "experiments": {
       "reactCompiler": true,
       "typedRoutes": true
     },
     "icon": "./assets/images/icon.png",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
-    "name": "App",
+    "name": "TOP TICK",
     "orientation": "portrait",
     "plugins": [
       [
@@ -37,22 +35,20 @@
         {
           "android": {
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
+            "imageWidth": 110
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#0A0B0A"
         }
       ],
       "expo-status-bar",
       "expo-font",
       "expo-sharing",
-      "expo-audio"
+      "expo-audio",
+      "./plugins/with-release-signing"
     ],
-    "scheme": "app",
-    "slug": "app",
-    "userInterfaceStyle": "automatic",
-    "web": {
-      "favicon": "./assets/images/favicon.png",
-      "output": "static"
-    }
+    "scheme": "toptick",
+    "slug": "toptick",
+    "userInterfaceStyle": "dark",
+    "version": "1.0.0"
   }
 }

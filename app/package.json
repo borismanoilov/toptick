@@ -1,5 +1,5 @@
 {
-  "name": "app",
+  "name": "toptick",
   "scripts": {
     "android": "expo run:android",
     "android:build": "expo prebuild -p android",
@@ -9,27 +9,20 @@
     "doctor": "npx -y expo-doctor@latest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "ios": "expo run:ios",
     "lint": "expo lint --fix",
     "lint:check": "expo lint",
-    "start": "expo start",
-    "web": "expo start --web"
+    "start": "expo start"
   },
-  "displayName": "App example",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
-  "usecase": "Mobile",
+  "displayName": "TOP TICK",
+  "description": "Daily memecoin chart-reading practice for Solana Mobile. Real past charts, paper money.",
   "keywords": [
-    "expo",
+    "solana-mobile",
     "mobile-wallet-adapter",
-    "react-native",
-    "solana-kit",
-    "tailwind",
-    "uniwind",
-    "wallet",
-    "wallet-ui"
+    "expo",
+    "coingecko"
   ],
   "main": "./index.js",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "dependencies": {
     "@expo-google-fonts/martian-mono": "^0.4.2",
     "@expo/metro-runtime": "~58.0.15",
