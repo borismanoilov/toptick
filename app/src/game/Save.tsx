@@ -41,6 +41,7 @@ export function SaveButton({ date, sign }: { date: string; sign: string | null }
       buzz.go()
       setSt({ k: 'saved', addr: r.address })
     } catch (e) {
+      console.warn(`sign and save: ${e}`)
       setSt({ k: 'err', msg: errMsg(e) })
     }
   }
