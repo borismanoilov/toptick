@@ -91,7 +91,9 @@ async function step(env: Env): Promise<string> {
   const practice = pickPractice(job.found, daily, date);
   let tokens: Record<string, TokenInfo> = {};
   try { tokens = await tokenInfo(env, [...daily, ...practice].map((s) => s.token)); job.calls += 2; } catch (e) { console.log('token info', String(e)); }
-  await env.TT.put(`set:${date}`, JSON.stringify({ date, builtAt: Date.now(), daily, practice, tokens }), { expirationTtl: 3 * 86400 });
+  const built = JSON.stringify({ date, builtAt: Date.now(), daily, practice, tokens });
+  await env.TT.put('last', built); // never expires: served for as long as new days fail to build
+  await env.TT.put(`set:${date}`, built, { expirationTtl: 3 * 86400 });
   await env.TT.put('latest', date);
   await env.TT.put('used', JSON.stringify([...used, ...daily.map((s) => s.id)].slice(-60)));
   const lib: Ref[] = (await env.TT.get('lib', 'json')) ?? [];
@@ -127,9 +129,19 @@ async function tokenInfo(env: Env, addrs: string[]) {
 // What the app gets during play: no pool, token, symbol or name (those come at the reveal).
 const hide = (s: Stretch, i: number) => ({ i, candles: s.candles, pre: s.pre ?? [], supply: s.supply, ageMin: s.createdAt > 1e9 && s.start - s.createdAt < 365 * 86400 ? Math.max(0, Math.round((s.start - s.createdAt) / 60)) : null });
 
-async function currentSet(env: Env) {
-  const d = (await env.TT.get(`set:${today()}`)) ? today() : await env.TT.get('latest');
-  return d ? ((await env.TT.get(`set:${d}`, 'json')) as { date: string; daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> }) : null;
+type DaySet = { date: string; daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> };
+
+/** Today's set, or the last good one if today's is not built (yet). */
+async function currentSet(env: Env): Promise<DaySet | null> {
+  return (await env.TT.get(`set:${today()}`, 'json')) ?? (await env.TT.get('last', 'json'));
+}
+
+/** The set for a given date. The last good set stays playable after its dated copy expires. */
+async function setFor(env: Env, date: unknown): Promise<DaySet | null> {
+  const set: DaySet | null = await env.TT.get(`set:${date}`, 'json');
+  if (set) return set;
+  const last: DaySet | null = await env.TT.get('last', 'json');
+  return last?.date === date ? last : null;
 }
 
 
@@ -163,7 +175,7 @@ export default {
       // body: { date, mode: "daily" | "practice", i, buy, sell }  (buy/sell = play candle index or null)
       const b: any = await req.json().catch(() => null);
       if (!b || typeof b.i !== 'number') return json({ error: 'bad request' }, 400);
-      const set = (await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[]; practice: Stretch[]; tokens?: Record<string, TokenInfo> } | null;
+      const set = await setFor(env, b.date);
       const s = set?.[b.mode === 'practice' ? 'practice' : 'daily']?.[b.i];
       if (!s) return json({ error: 'chart not found' }, 404);
       const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
@@ -176,7 +188,7 @@ export default {
     if (url.pathname === '/submit' && req.method === 'POST') {
       // body: { date, device, trades: [{buy, sell}] x6 }. Points are recomputed here; one score per device per day.
       const b: any = await req.json().catch(() => null);
-      const set = b ? ((await env.TT.get(`set:${b.date}`, 'json')) as { daily: Stretch[] } | null) : null;
+      const set = b ? await setFor(env, b.date) : null;
       if (!set || typeof b.device !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(b.device) || !Array.isArray(b.trades) || b.trades.length !== set.daily.length)
         return json({ error: 'bad request' }, 400);
       const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
